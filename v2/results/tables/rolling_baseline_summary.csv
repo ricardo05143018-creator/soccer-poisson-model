@@ -1,0 +1,4 @@
+sample,n_matches,first_match,last_match,mean_brier,uniform_brier,mean_log_loss,uniform_log_loss,accuracy,rho_boundary_rate
+overall,80,25,104,0.618885,0.666667,1.025557,1.098612,0.4125,0.775
+group,48,25,72,0.606826,0.666667,1.009185,1.098612,0.479167,0.625
+knockout,32,73,104,0.636973,0.666667,1.050114,1.098612,0.3125,1.0
