@@ -1,0 +1,2 @@
+cutoff_match,n_matches,n_teams,n_parameters,team_prior_sd,optimizer_iterations,map_nlp,gradient_max_abs,gradient_check_error,mu_map,mu_sd,global_rate_map,global_rate_low90,global_rate_high90,hessian_min_eigenvalue,hessian_max_eigenvalue,hessian_condition_number,covariance_inverse_error
+72,72,48,95,0.5,24,190.440687,2.2805e-06,2.14e-08,0.195405,0.075471,1.215804,1.073867,1.3765,4.0,196.106811,49.0267,1.6e-15
