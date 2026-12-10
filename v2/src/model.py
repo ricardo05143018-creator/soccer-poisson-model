@@ -5,6 +5,7 @@ Date: December 2026
 """
 
 import math
+import os
 import numpy as np
 from scipy.linalg import helmert
 from scipy.optimize import minimize
@@ -14,6 +15,7 @@ MU_PRIOR_MEAN = math.log(1.30)
 MU_PRIOR_SD = 0.75
 TEAM_PRIOR_SD = 0.50
 HESSIAN_STEP = 1e-4
+Z_90 = 1.6448536269514722
 
 
 def parameter_slices(n_teams):
@@ -163,3 +165,88 @@ def fit_map_laplace(matches, team_prior_sd=TEAM_PRIOR_SD):
         "map_nlp": float(res.fun),
         "gradient_max_abs": float(np.max(np.abs(gradient)))
     }
+
+
+def team_posterior_summary(state):
+    slices = state["slices"]
+    basis = state["basis"]
+    values = unpack_params(state["map_params"], state)
+    covariance = state["covariance"]
+    n_teams = len(state["team_names"])
+
+    # project the 47-dim Helmert covariance blocks back to the 48 teams
+    attack_cov = basis @ covariance[slices["attack"], slices["attack"]] @ basis.T
+    defense_cov = basis @ covariance[slices["defense"], slices["defense"]] @ basis.T
+    attack_sd = np.sqrt(np.maximum(np.diag(attack_cov), 0.0))
+    defense_sd = np.sqrt(np.maximum(np.diag(defense_cov), 0.0))
+
+    attack_order = np.argsort(-values["attack"])
+    defense_order = np.argsort(-values["defense"])
+    attack_rank = np.empty(n_teams, dtype=int)
+    defense_rank = np.empty(n_teams, dtype=int)
+    attack_rank[attack_order] = np.arange(1, n_teams + 1)
+    defense_rank[defense_order] = np.arange(1, n_teams + 1)
+
+    rows = []
+    for i, team in enumerate(state["team_names"]):
+        rows.append({
+            "team": team,
+            "attack_rank": int(attack_rank[i]),
+            "attack_map": float(values["attack"][i]),
+            "attack_sd": float(attack_sd[i]),
+            "attack_low90": float(values["attack"][i] - Z_90 * attack_sd[i]),
+            "attack_high90": float(values["attack"][i] + Z_90 * attack_sd[i]),
+            "defense_rank": int(defense_rank[i]),
+            "defense_strength_map": float(values["defense"][i]),
+            "defense_strength_sd": float(defense_sd[i]),
+            "defense_low90": float(values["defense"][i] - Z_90 * defense_sd[i]),
+            "defense_high90": float(values["defense"][i] + Z_90 * defense_sd[i])
+        })
+
+    return rows
+
+
+def match_lambdas(home_team, away_team, params, state):
+    values = unpack_params(params, state)
+    team_to_idx = {name: i for i, name in enumerate(state["team_names"])}
+    home_idx = team_to_idx[home_team]
+    away_idx = team_to_idx[away_team]
+
+    lh = math.exp(values["mu"] + values["attack"][home_idx] - values["defense"][away_idx])
+    la = math.exp(values["mu"] + values["attack"][away_idx] - values["defense"][home_idx])
+    return lh, la
+
+
+def save_posterior_state(path, state):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    np.savez_compressed(
+        path,
+        team_names=np.array(state["team_names"], dtype="U64"),
+        basis=state["basis"],
+        map_params=state["map_params"],
+        covariance=state["covariance"],
+        hessian=state["hessian"],
+        eigenvalues=state["eigenvalues"],
+        team_prior_sd=np.array(state["team_prior_sd"]),
+        cutoff_match=np.array(state.get("cutoff_match", -1)),
+        n_matches=np.array(state.get("n_matches", -1))
+    )
+
+
+def load_posterior_state(path):
+    with np.load(path, allow_pickle=False) as saved:
+        team_names = saved["team_names"].tolist()
+        state = {
+            "team_names": team_names,
+            "basis": saved["basis"],
+            "map_params": saved["map_params"],
+            "covariance": saved["covariance"],
+            "hessian": saved["hessian"],
+            "eigenvalues": saved["eigenvalues"],
+            "team_prior_sd": float(saved["team_prior_sd"]),
+            "cutoff_match": int(saved["cutoff_match"]),
+            "n_matches": int(saved["n_matches"])
+        }
+
+    state["slices"] = parameter_slices(len(team_names))
+    return state
