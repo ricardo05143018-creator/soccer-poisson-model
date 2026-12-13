@@ -1,0 +1,2 @@
+cutoff_match,n_candidates,n_posterior_samples,max_exact_goals,random_seed,top_team_a,top_team_b,top_eig_nats,top_eig_bits,median_eig_bits,split_half_rank_correlation,split_half_top20_overlap,max_tail_probability
+72,1056,6000,12,2026,Germany,New Zealand,0.547744,0.790227,0.478386,0.986008,0.8,0.020801
